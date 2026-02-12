@@ -1,4 +1,4 @@
-# PokéDex
+# PokéDox
 
 A PokéDex web app built with **Next.js**, **React**, and **Tailwind CSS**, powered by data from **PokeAPI**. The project focuses on a clean UI, fast navigation, and a responsive experience across mobile and desktop.
 
