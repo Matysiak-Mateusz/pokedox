@@ -7,7 +7,7 @@ export interface Pokemon {
     front_shiny: string;
     back_shiny: string;
     other: {
-      'official-artwork': {
+      "official-artwork": {
         front_default: string;
       };
     };
