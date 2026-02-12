@@ -1,103 +1,149 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { fetchPokemonList, fetchPokemonByName } from '@/services/pokemonService';
+import SearchBar from '@/components/SearchBar';
+import PokemonCard from '@/components/PokemonCard';
+import Pagination from '@/components/Pagination';
+import { Pokemon } from '@/types/pokemon';
+
+const ITEMS_PER_PAGE = 12;
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [currentPage, setCurrentPage] = useState(1);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [totalPages, setTotalPages] = useState(0);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+  // Query for Pokemon list or search results
+  const {
+    data: pokemonListData,
+    isLoading: isLoadingList,
+    isError: isErrorList,
+    refetch: refetchList
+  } = useQuery({
+    queryKey: ['pokemonList', currentPage, ITEMS_PER_PAGE],
+    queryFn: () => fetchPokemonList(ITEMS_PER_PAGE, (currentPage - 1) * ITEMS_PER_PAGE),
+    enabled: !searchQuery
+  });
+
+  // Search query
+  const {
+    data: searchResult,
+    isLoading: isLoadingSearch,
+    isError: isErrorSearch
+  } = useQuery({
+    queryKey: ['pokemonSearch', searchQuery],
+    queryFn: () => fetchPokemonByName(searchQuery),
+    enabled: !!searchQuery,
+    retry: false
+  });
+
+  // Manage Pokemon data collection
+  const [pokemonData, setPokemonData] = useState<Pokemon[]>([]);
+
+  // Fetch individual Pokemon data for each result in the list
+  const { data: detailedPokemonData, isLoading: isLoadingDetails } = useQuery({
+    queryKey: ['detailedPokemon', pokemonListData?.results],
+    queryFn: async () => {
+      if (!pokemonListData?.results) return [];
+      
+      // Fetch detailed data for each Pokemon in the list
+      const promises = pokemonListData.results.map(pokemon => {
+        const id = pokemon.url.split('/').filter(Boolean).pop();
+        return fetch(`https://pokeapi.co/api/v2/pokemon/${id}`).then(res => res.json());
+      });
+      
+      return Promise.all(promises);
+    },
+    enabled: !!pokemonListData?.results && !searchQuery
+  });
+
+  // Update total pages when we get pokemon list data
+  useEffect(() => {
+    if (pokemonListData && pokemonListData.count) {
+      setTotalPages(Math.ceil(pokemonListData.count / ITEMS_PER_PAGE));
+    }
+  }, [pokemonListData]);
+
+  // Update pokemon data when we get detailed data
+  useEffect(() => {
+    if (detailedPokemonData && !searchQuery) {
+      setPokemonData(detailedPokemonData);
+    } else if (searchResult && searchQuery) {
+      setPokemonData([searchResult]);
+    }
+  }, [detailedPokemonData, searchResult, searchQuery]);
+
+  const handleSearch = (query: string) => {
+    setSearchQuery(query);
+    setCurrentPage(1);
+  };
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    refetchList();
+  };
+
+  const isLoading = isLoadingList || isLoadingDetails || isLoadingSearch;
+  const isError = isErrorList || isErrorSearch;
+
+  return (
+    <div className="flex flex-col items-center">
+      <h1 className="text-3xl font-bold text-center mb-8">Welcome to PokéDex!</h1>
+      
+      <SearchBar onSearch={handleSearch} />
+      
+      {searchQuery && (
+        <button 
+          onClick={handleClearSearch}
+          className="mb-6 flex items-center hover:opacity-80"
+          style={{ color: '#921C1C' }}
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          Back to list
+        </button>
+      )}
+
+      {isLoading && (
+        <div className="flex justify-center items-center h-64">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-red-600"></div>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      )}
+
+      {isError && (
+        <div className="text-center py-10 px-4">
+          <h3 className="text-xl font-bold mb-2" style={{ color: '#921C1C' }}>An error occurred</h3>
+          <p style={{ color: '#494949' }}>
+            {searchQuery 
+              ? `Pokemon "${searchQuery}" not found. Please check the name and try again.` 
+              : 'An error occurred while loading data. Please try refreshing the page.'}
+          </p>
+        </div>
+      )}
+
+      {!isLoading && !isError && pokemonData && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 w-full">
+          {pokemonData.map((pokemon) => (
+            <PokemonCard key={pokemon.id} pokemon={pokemon} />
+          ))}
+        </div>
+      )}
+
+      {!searchQuery && !isLoading && !isError && (
+        <Pagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          onPageChange={handlePageChange}
+        />
+      )}
     </div>
   );
 }
