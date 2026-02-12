@@ -98,45 +98,25 @@ export interface PokemonSpecies {
   };
 }
 
-export interface EvolutionChain {
-  chain: {
-    species: {
+export interface EvolutionChainNode {
+  species: {
+    name: string;
+    url: string;
+  };
+  evolution_details?: Array<{
+    min_level: number | null;
+    trigger: {
       name: string;
       url: string;
     };
-    evolves_to: Array<{
-      species: {
-        name: string;
-        url: string;
-      };
-      evolution_details: Array<{
-        min_level: number | null;
-        trigger: {
-          name: string;
-          url: string;
-        };
-        item: {
-          name: string;
-          url: string;
-        } | null;
-      }>;
-      evolves_to: Array<{
-        species: {
-          name: string;
-          url: string;
-        };
-        evolution_details: Array<{
-          min_level: number | null;
-          trigger: {
-            name: string;
-            url: string;
-          };
-          item: {
-            name: string;
-            url: string;
-          } | null;
-        }>;
-      }>;
-    }>;
-  };
+    item: {
+      name: string;
+      url: string;
+    } | null;
+  }>;
+  evolves_to?: EvolutionChainNode[];
+}
+
+export interface EvolutionChain {
+  chain: EvolutionChainNode;
 }

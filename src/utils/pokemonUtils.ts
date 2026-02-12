@@ -65,16 +65,18 @@ export const getStatColor = (statValue: number): string => {
   return '#F44336'; // Red
 };
 
-export const formatEvolutionInfo = (chain: any, currentPokemonName: string): string => {
+import { EvolutionChainNode } from '../types/pokemon';
+
+export const formatEvolutionInfo = (chain: EvolutionChainNode, currentPokemonName: string): string => {
   const evolutionLines: string[] = [];
   
-  const parseChain = (node: any, stage: number = 1) => {
+  const parseChain = (node: EvolutionChainNode, stage: number = 1) => {
     const pokemonName = node.species.name;
     
     if (node.evolves_to && node.evolves_to.length > 0) {
       for (const evolution of node.evolves_to) {
         const nextPokemon = evolution.species.name;
-        const details = evolution.evolution_details[0];
+        const details = evolution.evolution_details?.[0];
         
         let condition = '';
         if (details) {
